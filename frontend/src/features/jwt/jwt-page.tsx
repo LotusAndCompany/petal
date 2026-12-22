@@ -1,8 +1,8 @@
 import { Effect } from "effect";
-import { Info } from "lucide-react";
+import { Info, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { MAX_BRIDGE_VALUE_BYTES } from "@/shared/bridge/contract";
 import type { JwtPart, OperationOutput } from "@/shared/bridge/types";
+import { FeedbackAlert } from "@/shared/components/feedback-alert";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/ui/alert";
 import {
     Card,
@@ -23,9 +23,12 @@ type DecodeOutput = OperationOutput<"decodeJwt">;
 type Decoded = Extract<DecodeOutput, { status: "decoded" }>;
 type DecodeResult = { output: DecodeOutput } | { error: "tooLarge" | "request" };
 
-const headerColor = "text-rose-700 dark:text-rose-400";
-const payloadColor = "text-violet-700 dark:text-violet-400";
-const signatureColor = "text-sky-700 dark:text-sky-400";
+const MAX_JWT_INPUT_BYTES = 1024 * 1024;
+const headerColor = "text-(color:--jwt-header)";
+const payloadColor = "text-(color:--jwt-payload)";
+const signatureColor = "text-(color:--jwt-signature)";
+const invalidSegment =
+    "text-card-foreground underline decoration-destructive decoration-2 underline-offset-2";
 const inputLayout = cn(
     codeInput,
     "m-0 box-border w-full whitespace-pre-wrap [overflow-wrap:anywhere] [tab-size:2] px-2.5 py-2 text-sm leading-6",
@@ -64,8 +67,8 @@ function TokenInput({
 
     const segments = decoded ? value.split(".") : [];
     const colors = [
-        decoded?.header.status === "decoded" ? headerColor : "text-destructive",
-        decoded?.payload.status === "decoded" ? payloadColor : "text-destructive",
+        decoded?.header.status === "decoded" ? headerColor : invalidSegment,
+        decoded?.payload.status === "decoded" ? payloadColor : invalidSegment,
         signatureColor,
     ];
     return (
@@ -124,10 +127,10 @@ function highlightJson(json: string): ReactNode {
         const start = match.index;
         contents.push(json.slice(end, start));
         const color = match.groups?.key
-            ? "text-sky-700 dark:text-sky-400"
+            ? "text-(color:--jwt-json-key)"
             : match.groups?.string
-              ? "text-emerald-700 dark:text-emerald-400"
-              : "text-amber-800 dark:text-amber-400";
+              ? "text-(color:--jwt-json-string)"
+              : "text-(color:--jwt-json-literal)";
         contents.push(
             <span key={start} className={color}>
                 {match[0]}
@@ -138,21 +141,11 @@ function highlightJson(json: string): ReactNode {
     return [...contents, json.slice(end)];
 }
 
-function PartCard({
-    label,
-    color,
-    part,
-    locale,
-}: {
-    label: string;
-    color: string;
-    part?: JwtPart;
-    locale: Locale;
-}) {
+function PartCard({ label, part, locale }: { label: string; part?: JwtPart; locale: Locale }) {
     return (
         <Card role="region" aria-label={label} className={toolCard}>
             <CardHeader>
-                <CardTitle className={color}>{label}</CardTitle>
+                <CardTitle>{label}</CardTitle>
                 {part?.status === "decoded" && (
                     <CardDescription>
                         {text(locale, "Base64URL decoded · JSON", "Base64URLデコード済み · JSON")}
@@ -165,8 +158,17 @@ function PartCard({
                         {highlightJson(part.json)}
                     </pre>
                 ) : part ? (
-                    <p role="status" className="text-sm text-destructive">
-                        {text(locale, partErrors[part.status][0], partErrors[part.status][1])}
+                    <p
+                        role="status"
+                        className="flex items-start gap-2 text-sm text-card-foreground"
+                    >
+                        <TriangleAlertIcon
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-destructive"
+                        />
+                        <span>
+                            {text(locale, partErrors[part.status][0], partErrors[part.status][1])}
+                        </span>
                     </p>
                 ) : (
                     <p className={mutedText}>{text(locale, "No data", "データなし")}</p>
@@ -185,7 +187,7 @@ export function JwtPage({ locale, run }: ToolPageProps) {
         const setResult = (result: DecodeResult) => setSettled({ ...result, token });
         let cancel: (() => void) | undefined;
         const timer = window.setTimeout(() => {
-            if (new TextEncoder().encode(token).length > MAX_BRIDGE_VALUE_BYTES) {
+            if (new TextEncoder().encode(token).length > MAX_JWT_INPUT_BYTES) {
                 setResult({ error: "tooLarge" });
                 return;
             }
@@ -217,6 +219,23 @@ export function JwtPage({ locale, run }: ToolPageProps) {
     const output = result && "output" in result ? result.output : undefined;
     const decoded = output?.status === "decoded" ? output : undefined;
     const signatureLabel = text(locale, "Signature", "署名");
+    let errorMessage = "";
+    if (output?.status === "invalidStructure") {
+        errorMessage = text(
+            locale,
+            "Invalid JWT structure. Expected header.payload or header.payload.signature.",
+            "JWTの形式が不正です。header.payload または header.payload.signature の形式で入力してください。",
+        );
+    } else if (result && "error" in result) {
+        errorMessage =
+            result.error === "tooLarge"
+                ? text(
+                      locale,
+                      "JWT input exceeds the size limit.",
+                      "JWTの入力サイズが上限を超えています。",
+                  )
+                : text(locale, "Could not decode the JWT.", "JWTをデコードできませんでした。");
+    }
     return (
         <div className={toolPage}>
             <Heading title={text(locale, "JWT Decoder", "JWTデコーダー")} />
@@ -249,49 +268,27 @@ export function JwtPage({ locale, run }: ToolPageProps) {
                         </FormField>
                     </CardContent>
                 </Card>
-                {output?.status === "invalidStructure" && (
-                    <Alert variant="destructive">
-                        <AlertDescription>
-                            {text(
-                                locale,
-                                "Invalid JWT structure. Expected header.payload or header.payload.signature.",
-                                "JWTの形式が不正です。header.payload または header.payload.signature の形式で入力してください。",
-                            )}
-                        </AlertDescription>
-                    </Alert>
-                )}
-                {result && "error" in result && (
-                    <Alert variant="destructive">
-                        <AlertDescription>
-                            {result.error === "tooLarge"
-                                ? text(
-                                      locale,
-                                      "JWT input exceeds the size limit.",
-                                      "JWTの入力サイズが上限を超えています。",
-                                  )
-                                : text(
-                                      locale,
-                                      "Could not decode the JWT.",
-                                      "JWTをデコードできませんでした。",
-                                  )}
-                        </AlertDescription>
-                    </Alert>
+                {errorMessage && (
+                    <FeedbackAlert
+                        title={text(locale, "Operation failed", "処理に失敗しました")}
+                        description={<span className="text-card-foreground">{errorMessage}</span>}
+                        onDismiss={() => setSettled(null)}
+                        dismissLabel={text(locale, "Dismiss", "閉じる")}
+                    />
                 )}
                 <PartCard
                     label={text(locale, "Header", "ヘッダー")}
-                    color={headerColor}
                     part={decoded?.header}
                     locale={locale}
                 />
                 <PartCard
                     label={text(locale, "Payload", "ペイロード")}
-                    color={payloadColor}
                     part={decoded?.payload}
                     locale={locale}
                 />
                 <Card role="region" aria-label={signatureLabel} className={toolCard}>
                     <CardHeader>
-                        <CardTitle className={signatureColor}>{signatureLabel}</CardTitle>
+                        <CardTitle>{signatureLabel}</CardTitle>
                         {decoded?.signature && (
                             <CardDescription>
                                 {text(
