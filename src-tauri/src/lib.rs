@@ -36,6 +36,7 @@ const SUPPORTED_OPERATIONS: &[&str] = &[
     "formatJson",
     "convertTimestamp",
     "compareText",
+    "convertUrl",
     "convertData",
     "renderMarkdown",
     "exportMarkdownHtml",
@@ -336,6 +337,26 @@ fn validate_payload(operation: &str, payload: &Value) -> Result<(), Failure> {
                 return Err(Failure::new(
                     "SIZE_LIMIT_EXCEEDED",
                     "Diff is limited to 2,000 lines per side.",
+                ));
+            }
+        }
+        "convertUrl" => {
+            if text("text")?.len() > MAX_VALUE_BYTES {
+                return Err(Failure::new(
+                    "SIZE_LIMIT_EXCEEDED",
+                    "URL input is larger than 1 MiB.",
+                ));
+            }
+            if !matches!(
+                object.get("mode").and_then(Value::as_str),
+                Some("encode" | "decode")
+            ) || !matches!(
+                object.get("scope").and_then(Value::as_str),
+                Some("component" | "url")
+            ) {
+                return Err(Failure::new(
+                    "INVALID_INPUT",
+                    "URL action or scope is invalid.",
                 ));
             }
         }
@@ -2224,6 +2245,7 @@ fn execute_operation(
             }
             result
         }
+        "convertUrl" => petal_core::convert_url(&request.payload),
         "convertData" => petal_core::convert_data(&request.payload),
         "renderMarkdown" => {
             petal_core::render_markdown(payload["markdown"].as_str().expect("validated Markdown"))
@@ -3080,6 +3102,42 @@ mod tests {
         }))
         .unwrap_err()
         .contains("UNSUPPORTED_OPERATION"));
+    }
+
+    #[test]
+    fn validates_url_conversion_payloads() {
+        assert!(validate_payload(
+            "convertUrl",
+            &json!({"text": "hello", "mode": "encode", "scope": "component"})
+        )
+        .is_ok());
+        assert_eq!(
+            validate_payload(
+                "convertUrl",
+                &json!({"text": "hello", "mode": "escape", "scope": "component"})
+            )
+            .unwrap_err()
+            .code,
+            "INVALID_INPUT"
+        );
+        assert_eq!(
+            validate_payload(
+                "convertUrl",
+                &json!({"text": "hello", "mode": "decode", "scope": "path"})
+            )
+            .unwrap_err()
+            .code,
+            "INVALID_INPUT"
+        );
+        assert_eq!(
+            validate_payload(
+                "convertUrl",
+                &json!({"text": "x".repeat(MAX_VALUE_BYTES + 1), "mode": "encode", "scope": "url"})
+            )
+            .unwrap_err()
+            .code,
+            "SIZE_LIMIT_EXCEEDED"
+        );
     }
 
     #[test]

@@ -21,6 +21,7 @@ Petal eliminates the need for multiple web services by providing all essential d
 | [Regex Tester](regex-tester.md) | Test regular expressions and replacements |
 | [Timestamp Conversion](timestamp-conversion.md) | Convert between Unix timestamps, date/time, and ISO 8601 |
 | [Text Diff](diff-tool.md) | Compare two texts inline or side by side |
+| [URL Encode / Decode](url-encode-decode.md) | Encode and decode URL text |
 
 ## User Interface
 
@@ -28,7 +29,7 @@ Petal eliminates the need for multiple web services by providing all essential d
 
 ```mermaid
 flowchart LR
-    side["Sidebar<br/>Home, search, 11 tools, Settings, About"]
+    side["Sidebar<br/>Home, search, 12 tools, Settings, About"]
     side --> content["Main area<br/>(One selected screen)"]
     top["Top bar<br/>Screen title, sidebar toggle"] --> content
 ```

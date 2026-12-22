@@ -15,7 +15,7 @@ macOS supplies WebKit.
 - Markdown preview and export
 - Command generation
 - SQLite, MySQL, and PostgreSQL tools
-- Phrase templates, regex testing, timestamps, and text diff
+- Phrase templates, regex testing, timestamps, text diff, and URL encoding
 
 ## Requirements
 

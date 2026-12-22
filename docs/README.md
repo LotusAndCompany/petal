@@ -24,6 +24,7 @@ Browse the [documentation website](https://LotusAndCompany.github.io/petal/).
 - [Regular expression tester](user-guide/regex-tester.md)
 - [Timestamp conversion](user-guide/timestamp-conversion.md)
 - [Diff comparison](user-guide/diff-tool.md)
+- [URL encode / decode](user-guide/url-encode-decode.md)
 
 ## Development
 

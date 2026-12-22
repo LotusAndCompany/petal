@@ -76,6 +76,7 @@ const outputValidators = {
     saveTextFile: object({ fileName: string, bytesWritten: number }),
     convertData: object({ output: string, message: string }),
     convertTimestamp: object({ seconds: string, milliseconds: string, utc: string, local: string }),
+    convertUrl: object({ output: string }),
     compareText: object({
         rows: arrayOf(
             object({ left: string, right: string, leftChanged: boolean, rightChanged: boolean }),

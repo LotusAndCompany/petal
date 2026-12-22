@@ -8,6 +8,7 @@ import {
     GitCompareArrows,
     House,
     Image,
+    Link,
     Network,
     QrCode,
     Regex,
@@ -26,6 +27,7 @@ import { PhrasePage } from "@/features/phrase";
 import { QrPage } from "@/features/qr";
 import { RegexPage } from "@/features/regex";
 import { TimestampPage } from "@/features/timestamp";
+import { UrlPage } from "@/features/url";
 import type { Locale, ToolId, ToolPageProps } from "@/shared/types";
 
 export type { ToolId } from "@/shared/types";
@@ -157,6 +159,16 @@ export const tools: ToolDefinition[] = [
         detailJa: "2つのテキストを比較",
         icon: GitCompareArrows,
         screen: DiffPage,
+    },
+    {
+        id: "url",
+        nativeId: 14,
+        en: "URL Encode / Decode",
+        ja: "URLエンコード / デコード",
+        detailEn: "Encode and decode URL text",
+        detailJa: "URL文字列をエンコード、デコード",
+        icon: Link,
+        screen: UrlPage,
     },
 ];
 
