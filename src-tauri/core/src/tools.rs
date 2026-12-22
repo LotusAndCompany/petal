@@ -92,6 +92,70 @@ pub fn convert_data(payload: &Value) -> Result<Value, Failure> {
     Ok(json!({"output":output, "message":message}))
 }
 
+pub fn convert_url(payload: &Value) -> Result<Value, Failure> {
+    let text = payload["text"].as_str().expect("validated text");
+    let mode = payload["mode"].as_str().expect("validated mode");
+    let scope = payload["scope"].as_str().expect("validated scope");
+    let output = match mode {
+        "encode" => percent_encode_url(text, scope == "url"),
+        "decode" => percent_decode_url(text)?,
+        _ => {
+            return Err(Failure::new(
+                "INVALID_INPUT",
+                "URL action is not supported.",
+            ))
+        }
+    };
+    Ok(json!({ "output": output }))
+}
+
+fn percent_encode_url(value: &str, preserve_url_delimiters: bool) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let safe = |byte: u8| {
+        byte.is_ascii_alphanumeric()
+            || b"-._~".contains(&byte)
+            || (preserve_url_delimiters && b":/?#[]@!$&'()*+,;=".contains(&byte))
+    };
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if safe(byte) {
+            encoded.push(byte as char);
+        } else {
+            encoded.push('%');
+            encoded.push(HEX[(byte >> 4) as usize] as char);
+            encoded.push(HEX[(byte & 0x0f) as usize] as char);
+        }
+    }
+    encoded
+}
+
+fn percent_decode_url(value: &str) -> Result<String, Failure> {
+    let invalid = || Failure::new("INVALID_INPUT", "Invalid percent-encoded URL text.");
+    let hex = |byte: u8| match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    };
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = *bytes.get(index + 1).ok_or_else(&invalid)?;
+            let low = *bytes.get(index + 2).ok_or_else(&invalid)?;
+            let high = hex(high).ok_or_else(&invalid)?;
+            let low = hex(low).ok_or_else(&invalid)?;
+            decoded.push((high << 4) | low);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(decoded).map_err(|_| invalid())
+}
+
 fn parse_data(input: &str) -> Option<(Value, &'static str)> {
     serde_json::from_str(input)
         .map(|value| (value, "JSON"))
@@ -1514,6 +1578,43 @@ mod tests {
         let toml_output =
             convert_data(&json!({"input":"a = 1","format":"json","indentation":"2"})).unwrap();
         assert_eq!(toml_output["output"], "{\n  \"a\": 1\n}\n");
+    }
+
+    #[test]
+    fn encodes_and_decodes_url_text() {
+        let encode = |text: &str, scope: &str| {
+            convert_url(&json!({"text": text, "mode": "encode", "scope": scope})).unwrap()["output"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let decode = |text: &str| {
+            convert_url(&json!({"text": text, "mode": "decode", "scope": "component"})).unwrap()
+                ["output"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+
+        assert_eq!(
+            encode("a b+c/日本語", "component"),
+            "a%20b%2Bc%2F%E6%97%A5%E6%9C%AC%E8%AA%9E"
+        );
+        assert_eq!(encode("100%", "component"), "100%25");
+        assert_eq!(
+            encode("https://example.com/a b?q=日本&x=1#top", "url"),
+            "https://example.com/a%20b?q=%E6%97%A5%E6%9C%AC&x=1#top"
+        );
+        assert_eq!(decode("%E6%97%A5%E6%9C%AC%E8%AA%9E%20a%2Bb"), "日本語 a+b");
+        assert_eq!(decode("%e6%97%a5"), "日");
+        for invalid in ["%", "%Z1", "%1", "%E6", "%FF"] {
+            assert_eq!(
+                convert_url(&json!({"text": invalid, "mode": "decode", "scope": "component"}))
+                    .unwrap_err()
+                    .code,
+                "INVALID_INPUT"
+            );
+        }
     }
 
     #[test]

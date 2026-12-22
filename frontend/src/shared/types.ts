@@ -13,7 +13,8 @@ export type ToolId =
     | "markdown"
     | "timestamp"
     | "regex"
-    | "diff";
+    | "diff"
+    | "url";
 
 export type ToolPageProps = {
     locale: Locale;

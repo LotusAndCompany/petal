@@ -6,6 +6,8 @@ export type EmptyOperationInput = Record<string, never>;
 export type JsonIndentation = "2" | "4" | "tab" | "minified";
 export type DataFormat = "json" | "yaml-block" | "yaml-flow" | "toml";
 export type TimestampSource = "seconds" | "milliseconds" | "iso";
+export type UrlMode = "encode" | "decode";
+export type UrlScope = "component" | "url";
 export type QrCodeType =
     | "text"
     | "url"
@@ -202,6 +204,10 @@ export type OperationContracts = {
     convertTimestamp: {
         input: { value: string; source: TimestampSource };
         output: { seconds: string; milliseconds: string; utc: string; local: string };
+    };
+    convertUrl: {
+        input: { text: string; mode: UrlMode; scope: UrlScope };
+        output: { output: string };
     };
     compareText: {
         input: { left: string; right: string };

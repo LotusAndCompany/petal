@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 mod tools;
 
 pub use tools::{
-    command_data, convert_data, edit_image, evaluate_regex, generate_qr, image_preview_data_url,
-    load_image, render_markdown, save_image_bytes, split_image,
+    command_data, convert_data, convert_url, edit_image, evaluate_regex, generate_qr,
+    image_preview_data_url, load_image, render_markdown, save_image_bytes, split_image,
 };
 
 pub const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
