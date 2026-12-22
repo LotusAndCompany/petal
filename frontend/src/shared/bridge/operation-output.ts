@@ -98,6 +98,7 @@ const outputValidators = {
         }),
     ),
     renderMarkdown: object({ html: string }),
+    exportMarkdownHtml: object({ fileName: string, bytesWritten: number }),
     generateQr: object({ content: string, imageDataUrl: string }),
     saveQrImage: object({ fileName: string }),
     commandData: union(
@@ -116,6 +117,7 @@ const outputValidators = {
         },
         {
             lastUsedTool: number,
+            legacySettingsImportFailed: boolean,
             windowWidth: number,
             windowHeight: number,
             windowX: number,
@@ -141,15 +143,18 @@ const outputValidators = {
     ),
     evaluateRegex: object({ matches: arrayOf(regexMatch), replacedText: string }),
     regexSettings: union(regexSettings, object({ saved: literal(true) })),
-    sendHttpRequest: object({
-        status: number,
-        reason: string,
-        elapsedMs: number,
-        errorCode: number,
-        error: string,
-        body: string,
-        bytes: number,
-    }),
+    sendHttpRequest: object(
+        {
+            status: number,
+            reason: string,
+            elapsedMs: number,
+            errorCode: number,
+            error: string,
+            body: string,
+            bytes: number,
+        },
+        { blockedRedirectUrl: string },
+    ),
     imageOpen: object({ imageDataUrl: string, width: number, height: number, fileName: string }),
     imageEdit: preview,
     imageReset: preview,
@@ -181,11 +186,14 @@ const outputValidators = {
         connectedType: union(databaseDriver, literal("")),
     }),
     databaseSelectFile: object({ selected: literal(true), fileName: string }),
-    databaseConnect: object({
-        connected: literal(true),
-        displayName: string,
-        tables: arrayOf(string),
-    }),
+    databaseConnect: object(
+        {
+            connected: literal(true),
+            displayName: string,
+            tables: arrayOf(string),
+        },
+        { sqliteFolderAccessNeedsRenewal: boolean },
+    ),
     databaseDisconnect: object({ disconnected: literal(true) }),
     databaseQuery: object({
         columns: arrayOf(string),

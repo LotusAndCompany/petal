@@ -20,6 +20,7 @@ export default defineConfig({
         },
         starlight({
             title: "Petal",
+            disable404Route: true,
             favicon: "/favicon.png",
             description: "User guides and developer documentation for Petal on macOS.",
             social: [
@@ -29,6 +30,7 @@ export default defineConfig({
                     href: "https://github.com/LotusAndCompany/petal",
                 },
             ],
+            components: { Footer: "./src/components/SiteFooter.astro" },
             sidebar: [
                 {
                     label: "Getting started",
